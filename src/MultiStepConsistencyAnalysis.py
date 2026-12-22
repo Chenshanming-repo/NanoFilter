@@ -222,17 +222,21 @@ def filter_by_consistency(consistency_dict_ctg, n_minimum_covered_reads, n_min_v
 
 
             if len(consistency_list) >= n_min_variant_position:
-                # avg_consistency = np.mean(consistency_list)
-                # max_consistency = np.max(consistency_list)
-                # consistency_key1 = np.mean(consistency_list) if use_avg_consistency else np.max(consistency_list)
-                consistency_key1 = 0
-                weight_sum = 0
-                for consistency_value, weight in list(zip(consistency_list, weight_list)):
-                    consistency_key1 += consistency_value * weight
-                    weight_sum += weight
-                consistency_key1 = consistency_key1 /  weight_sum
+                if use_avg_consistency:
+                    # Stages 2 and 3: preserve v1.1.0 weighting and strict lower bound.
+                    consistency_key1 = 0
+                    weight_sum = 0
+                    for consistency_value, weight in zip(consistency_list, weight_list):
+                        consistency_key1 += consistency_value * weight
+                        weight_sum += weight
+                    consistency_key1 = consistency_key1 / weight_sum
+                    reject = consistency_key1 < consistency_threshold
+                else:
+                    # Section 2.3: at least one eligible neighbor must score ABOVE p1.
+                    consistency_key1 = max(consistency_list)
+                    reject = consistency_key1 <= consistency_threshold
 
-                if consistency_key1 < consistency_threshold:
+                if reject:
                     filtered_keys.add(key1)
                     if clair3_vcf_records_dict[key1].is_INDEL():
                         filtered_indel_num += 1
